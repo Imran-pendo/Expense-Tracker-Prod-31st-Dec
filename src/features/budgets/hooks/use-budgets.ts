@@ -3,6 +3,7 @@ import { deleteBudget, getBudgetsByWorkspaceId, upsertBudget } from "@/lib/db/re
 import { getCategoriesByWorkspaceId } from "@/lib/db/repositories/categories.repo";
 import { getTransactionsByWorkspaceId } from "@/lib/db/repositories/transactions.repo";
 import { useDataChanged } from "@/shared/lib/data-events";
+import { trackEvent } from "@/lib/analytics";
 import { sumCategoryMonthSpend, WARNING_THRESHOLD, OVER_THRESHOLD } from "../lib/budget-alerts";
 import type { Budget, Category } from "@/types";
 
@@ -65,6 +66,7 @@ export function useBudgets(workspaceId: string): UseBudgetsReturn {
   }, [workspaceId]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data from IndexedDB on mount; existing pattern
     reload();
   }, [reload]);
 
@@ -72,6 +74,7 @@ export function useBudgets(workspaceId: string): UseBudgetsReturn {
 
   const saveBudget = useCallback(
     async (categoryId: string, monthlyLimit: number) => {
+      const hadBudget = budgets.some((b) => b.categoryId === categoryId);
       const now = new Date().toISOString();
       await upsertBudget({
         id: crypto.randomUUID(),
@@ -81,17 +84,29 @@ export function useBudgets(workspaceId: string): UseBudgetsReturn {
         createdAt: now,
         updatedAt: now,
       });
+      // A monthly spending limit was saved for a category.
+      trackEvent("Budget set", {
+        monthly_limit: monthlyLimit,
+        category_name: categories.find((c) => c.id === categoryId)?.name ?? "Unknown",
+        is_update: hadBudget,
+      });
       await reload();
     },
-    [workspaceId, reload]
+    [workspaceId, budgets, categories, reload]
   );
 
   const removeBudget = useCallback(
     async (id: string) => {
+      const existing = budgets.find((b) => b.id === id);
       await deleteBudget(id);
+      // A category's monthly spending limit was removed.
+      trackEvent("Budget cleared", {
+        monthly_limit: existing?.monthlyLimit ?? 0,
+        category_name: categories.find((c) => c.id === existing?.categoryId)?.name ?? "Unknown",
+      });
       await reload();
     },
-    [reload]
+    [budgets, categories, reload]
   );
 
   const expenseCategories = categories.filter((c) => c.scope === "expense" || c.scope === "both");

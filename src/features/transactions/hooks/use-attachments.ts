@@ -5,6 +5,7 @@ import {
   deleteAttachment,
   getAttachmentsByTransactionId,
 } from "@/lib/db/repositories/attachments.repo";
+import { trackEvent } from "@/lib/analytics";
 import type { Attachment } from "@/types";
 
 export const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB per file
@@ -57,6 +58,7 @@ export function useAttachments(workspaceId: string, transactionId: string | null
   }, [transactionId]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data from IndexedDB on mount; existing pattern
     reload();
   }, [reload]);
 
@@ -82,6 +84,12 @@ export function useAttachments(workspaceId: string, transactionId: string | null
             size: file.size,
             blob: file,
             createdAt: new Date().toISOString(),
+          });
+          // A receipt file was saved against an existing transaction.
+          trackEvent("Receipt attached", {
+            file_type: file.type,
+            file_size_kb: Math.round(file.size / 1024),
+            attach_stage: "existing_transaction",
           });
         } else {
           setStagedFiles((prev) => [...prev, { id: crypto.randomUUID(), file }]);
@@ -116,6 +124,12 @@ export function useAttachments(workspaceId: string, transactionId: string | null
           size: staged.file.size,
           blob: staged.file,
           createdAt: new Date().toISOString(),
+        });
+        // A staged receipt file was saved against the newly created transaction.
+        trackEvent("Receipt attached", {
+          file_type: staged.file.type,
+          file_size_kb: Math.round(staged.file.size / 1024),
+          attach_stage: "new_transaction",
         });
       }
       setStagedFiles([]);

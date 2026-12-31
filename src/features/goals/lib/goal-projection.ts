@@ -1,5 +1,9 @@
 import { addWeeks, differenceInCalendarWeeks, isBefore } from "date-fns";
+import { trackEvent } from "@/lib/analytics";
 import type { Goal } from "@/types";
+
+// Module-level so a goal is reported once per browser session, even across remounts.
+const reachedGoalIds = new Set<string>();
 
 export interface GoalProjection {
   saved: number;
@@ -37,4 +41,23 @@ export function projectGoal(goal: Goal, now: Date = new Date()): GoalProjection 
     : undefined;
 
   return { ...base, projectedDate, onTrack };
+}
+
+/**
+ * Sends "Goal reached" when a saved change moves a goal from incomplete to complete.
+ * Call it after a write, with the goal before and after the change. projectGoal stays
+ * pure because it runs on every render.
+ */
+export function trackGoalReached(previous: Goal, next: Goal): void {
+  if (reachedGoalIds.has(next.id)) return;
+  const before = projectGoal(previous);
+  const after = projectGoal(next);
+  if (before.isComplete || !after.isComplete) return;
+  reachedGoalIds.add(next.id);
+  trackEvent("Goal reached", {
+    target_amount: next.targetAmount,
+    saved_amount: after.saved,
+    contribution_count: next.contributions.length,
+    has_deadline: !!next.deadline,
+  });
 }

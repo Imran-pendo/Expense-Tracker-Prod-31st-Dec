@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { trackEvent } from "@/lib/analytics";
 import { hashPassword, verifyPassword } from "@/lib/crypto";
 import { getDB } from "@/lib/db/client";
 import { createUser, getUserByUsername } from "@/lib/db/repositories/users.repo";
@@ -112,6 +113,9 @@ export function useAuth(): AuthState & AuthActions {
     setUser(newUser);
     const session: Session = { userId: newUser.id, workspaceId: "" };
     saveSession(session);
+
+    // A new local account was stored with a hashed password.
+    trackEvent("Account created", { auth_method: "local" });
   }, []);
 
   const signIn = useCallback(async (username: string, password: string) => {
@@ -131,6 +135,13 @@ export function useAuth(): AuthState & AuthActions {
       workspaceId: activeWorkspace?.id ?? "",
     };
     saveSession(session);
+
+    // Credentials were verified and a session was saved for the returning person.
+    trackEvent("Signed in", {
+      auth_method: "local",
+      has_workspace: !!activeWorkspace,
+      workspace_count: workspaces.length,
+    });
   }, []);
 
   const signOut = useCallback(() => {
