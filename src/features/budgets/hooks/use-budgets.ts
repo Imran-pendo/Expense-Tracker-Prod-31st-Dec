@@ -66,6 +66,7 @@ export function useBudgets(workspaceId: string): UseBudgetsReturn {
   }, [workspaceId]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads data from IndexedDB on mount; existing pattern
     reload();
   }, [reload]);
 
