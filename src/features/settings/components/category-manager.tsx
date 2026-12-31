@@ -24,6 +24,7 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { createCategory, deleteCategory, updateCategory } from "@/lib/db/repositories/categories.repo";
 import { useAuthContext } from "@/features/auth/hooks/auth-context";
+import { trackEvent } from "@/lib/analytics";
 import { useCategories } from "../hooks/use-settings";
 import type { Category, CategoryScope } from "@/types";
 
@@ -158,6 +159,11 @@ export function CategoryManager() {
         isDefault: false,
       };
       await createCategory(cat);
+      // A custom category was created.
+      trackEvent("Category added", {
+        category_scope: cat.scope,
+        category_color: cat.color,
+      });
       await reload();
       setShowForm(false);
       toast.success("Category added");
@@ -170,6 +176,14 @@ export function CategoryManager() {
     if (!editingCat) return;
     try {
       await updateCategory({ ...editingCat, ...values });
+      // A category's name, scope, or color was saved.
+      trackEvent("Category updated", {
+        category_scope: values.scope,
+        is_default: editingCat.isDefault,
+        name_changed: editingCat.name !== values.name,
+        scope_changed: editingCat.scope !== values.scope,
+        color_changed: editingCat.color !== values.color,
+      });
       await reload();
       setEditingCat(null);
       toast.success("Category updated");
@@ -182,6 +196,10 @@ export function CategoryManager() {
     if (!deletingCat) return;
     try {
       await deleteCategory(deletingCat.id);
+      // A custom category was removed.
+      trackEvent("Category deleted", {
+        category_scope: deletingCat.scope,
+      });
       await reload();
       setDeletingCat(null);
       toast.success("Category deleted");

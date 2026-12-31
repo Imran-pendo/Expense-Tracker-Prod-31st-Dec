@@ -10,6 +10,7 @@ import { getCategoriesByWorkspaceId } from "@/lib/db/repositories/categories.rep
 import { getBudgetsByWorkspaceId } from "@/lib/db/repositories/budgets.repo";
 import { checkBudgetThresholds } from "@/features/budgets/lib/budget-alerts";
 import { useDataChanged } from "@/shared/lib/data-events";
+import { trackEvent } from "@/lib/analytics";
 import type { Category, Transaction } from "@/types";
 
 export async function notifyBudgetThreshold(
@@ -29,6 +30,14 @@ export async function notifyBudgetThreshold(
   } else {
     toast.warning(`Heads up: ${categoryName} is at ${percent}% of its monthly budget`);
   }
+
+  // An expense crossed 80 percent of a category budget, or went over it, and a warning appeared.
+  trackEvent("Budget threshold alert shown", {
+    alert_level: alert.level,
+    percent_of_budget: percent,
+    category_name: categoryName,
+    monthly_limit: alert.monthlyLimit,
+  });
 }
 
 export interface TransactionWithCategory extends Transaction {
@@ -87,6 +96,14 @@ export function useTransactions(workspaceId: string): UseTransactionsReturn {
       const now = new Date().toISOString();
       const full: Transaction = { ...tx, id: crypto.randomUUID(), createdAt: now, updatedAt: now };
       await createTransaction(full);
+      // A new income or expense was stored from the Add Transaction form.
+      trackEvent("Transaction added", {
+        transaction_type: full.type,
+        amount: full.amount,
+        category_name: categories.find((c) => c.id === full.categoryId)?.name ?? "Uncategorized",
+        is_recurring: full.isRecurring,
+        has_notes: full.notes.trim().length > 0,
+      });
       await notifyBudgetThreshold(workspaceId, full, transactions, categories);
       await reload();
       return full;
@@ -98,6 +115,13 @@ export function useTransactions(workspaceId: string): UseTransactionsReturn {
     async (tx: Transaction) => {
       const updated: Transaction = { ...tx, updatedAt: new Date().toISOString() };
       await updateTransaction(updated);
+      // An existing transaction was saved with new values.
+      trackEvent("Transaction updated", {
+        transaction_type: updated.type,
+        amount: updated.amount,
+        category_name: categories.find((c) => c.id === updated.categoryId)?.name ?? "Uncategorized",
+        is_recurring: updated.isRecurring,
+      });
       // Exclude the pre-edit version so the threshold check sees the change.
       const priorWithoutTx = transactions.filter((t) => t.id !== tx.id);
       await notifyBudgetThreshold(workspaceId, updated, priorWithoutTx, categories);
@@ -108,10 +132,17 @@ export function useTransactions(workspaceId: string): UseTransactionsReturn {
 
   const removeTransaction = useCallback(
     async (id: string) => {
+      const existing = transactions.find((t) => t.id === id);
       await deleteTransaction(id);
+      // A transaction was permanently removed.
+      trackEvent("Transaction deleted", {
+        transaction_type: existing?.type ?? "unknown",
+        amount: existing?.amount ?? 0,
+        is_recurring: existing?.isRecurring ?? false,
+      });
       await reload();
     },
-    [reload]
+    [transactions, reload]
   );
 
   return {

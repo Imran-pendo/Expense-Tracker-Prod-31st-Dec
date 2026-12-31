@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { updateWorkspace } from "@/lib/db/repositories/workspaces.repo";
 import { useAuthContext } from "@/features/auth/hooks/auth-context";
+import { trackEvent } from "@/lib/analytics";
 import type { Workspace } from "@/types";
 
 const workspaceSchema = z.object({
@@ -64,6 +65,14 @@ export function WorkspaceForm() {
     try {
       const updated: Workspace = { ...workspace, ...values };
       await updateWorkspace(updated);
+      // Workspace name, currency, or locale was changed.
+      trackEvent("Workspace settings saved", {
+        currency: updated.currency,
+        locale: updated.locale,
+        name_changed: workspace.name !== updated.name,
+        currency_changed: workspace.currency !== updated.currency,
+        locale_changed: workspace.locale !== updated.locale,
+      });
       setActiveWorkspace(updated);
       toast.success("Workspace settings saved");
     } catch {

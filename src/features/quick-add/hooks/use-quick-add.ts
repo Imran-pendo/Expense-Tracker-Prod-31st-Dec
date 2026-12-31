@@ -4,6 +4,7 @@ import { createTransaction, getTransactionsByWorkspaceId } from "@/lib/db/reposi
 import { getCategoriesByWorkspaceId } from "@/lib/db/repositories/categories.repo";
 import { notifyBudgetThreshold } from "@/features/transactions/hooks/use-transactions";
 import { emitDataChanged } from "@/shared/lib/data-events";
+import { trackEvent } from "@/lib/analytics";
 import { parseQuickAdd, type ParsedQuickAdd } from "../lib/parser";
 import type { Category, Transaction } from "@/types";
 
@@ -80,6 +81,14 @@ export function useQuickAdd(workspaceId: string, open: boolean): UseQuickAddRetu
         updatedAt: now,
       };
       await createTransaction(tx);
+      // A transaction parsed from the Quick Add text was written to the workspace.
+      trackEvent("Quick Add transaction saved", {
+        transaction_type: tx.type,
+        amount: tx.amount,
+        category_name: effectiveCategory.name,
+        category_overridden: !!overrideCategory,
+        has_description: !!parsed.description,
+      });
       await notifyBudgetThreshold(workspaceId, tx, transactions, categories);
       // Keep local history fresh so the next entry's inference sees this one.
       setTransactions((prev) => [tx, ...prev]);
