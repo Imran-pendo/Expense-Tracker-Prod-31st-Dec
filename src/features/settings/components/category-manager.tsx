@@ -97,7 +97,7 @@ function CategoryFormDialog({ open, defaultValues, onSubmit, onCancel }: Categor
             <Label htmlFor="cat-color">Color</Label>
             <div className="flex flex-wrap gap-2">
               {PRESET_COLORS.map((c) => (
-                <button
+                <button data-novus-id="settings-choose-category-preset-color"
                   key={c}
                   type="button"
                   onClick={() => setValue("color", c)}
@@ -130,7 +130,7 @@ function CategoryFormDialog({ open, defaultValues, onSubmit, onCancel }: Categor
           </div>
 
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={onCancel}>Cancel</Button>
+            <Button data-novus-id="settings-cancel-category-form" type="button" variant="outline" onClick={onCancel}>Cancel</Button>
             <Button type="submit" disabled={isSubmitting}>
               {isSubmitting && <Loader2 data-icon="inline-start" className="animate-spin" />}
               {defaultValues?.name ? "Save" : "Add category"}
@@ -215,11 +215,11 @@ export function CategoryManager() {
                 )}
               </div>
               <div className="flex items-center gap-1">
-                <Button variant="ghost" size="icon" className="size-7" onClick={() => setEditingCat(cat)}>
+                <Button data-novus-id="settings-open-edit-category-dialog" variant="ghost" size="icon" className="size-7" onClick={() => setEditingCat(cat)}>
                   <Pencil className="size-3.5" />
                   <span className="sr-only">Edit</span>
                 </Button>
-                <Button
+                <Button data-novus-id="settings-open-delete-category-confirmation"
                   variant="ghost"
                   size="icon"
                   className="size-7 text-destructive hover:text-destructive"
@@ -241,7 +241,7 @@ export function CategoryManager() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex justify-end">
-        <Button size="sm" onClick={() => setShowForm(true)}>
+        <Button data-novus-id="settings-open-add-category-dialog" size="sm" onClick={() => setShowForm(true)}>
           <Plus data-icon="inline-start" />
           Add Category
         </Button>
